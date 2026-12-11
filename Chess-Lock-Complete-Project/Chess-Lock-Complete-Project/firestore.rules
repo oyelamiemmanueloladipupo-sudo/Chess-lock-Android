@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{playerId} {
+      // Signed-in players can read leaderboard entries.
+      allow read: if request.auth != null;
+
+      // Each anonymous account can create or update only its own profile.
+      allow create, update: if request.auth != null
+                            && request.auth.uid == playerId;
+
+      // Player profiles cannot be deleted from the client app.
+      allow delete: if false;
+    }
+  }
+}
