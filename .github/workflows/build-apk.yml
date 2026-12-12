@@ -16,7 +16,6 @@ jobs:
       CHESS_KEYSTORE_PASSWORD: ${{ secrets.CHESS_KEYSTORE_PASSWORD }}
       CHESS_KEY_PASSWORD: ${{ secrets.CHESS_KEY_PASSWORD }}
       CHESS_KEY_ALIAS: ${{ secrets.CHESS_KEY_ALIAS }}
-      CHESS_KEYSTORE_FILE: ${{ runner.temp }}/chess-lock-release.jks
 
     steps:
       - name: Checkout project
@@ -42,16 +41,18 @@ jobs:
 
       - name: Decode signing key
         run: |
-          echo "$CHESS_KEYSTORE_BASE64" | sed '1d;$d' | tr -d '\r\n' | base64 --decode > "$CHESS_KEYSTORE_FILE"
-          test -s "$CHESS_KEYSTORE_FILE"
+          echo "$CHESS_KEYSTORE_BASE64" | sed '1d;$d' | tr -d '\r\n' | base64 --decode > "$RUNNER_TEMP/chess-lock-release.jks"
+          test -s "$RUNNER_TEMP/chess-lock-release.jks"
+          echo "CHESS_KEYSTORE_FILE=$RUNNER_TEMP/chess-lock-release.jks" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
         run: |
-          PROJECT_DIR=$(dirname "$(find . \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)")
-          if [ -z "$PROJECT_DIR" ]; then
+          SETTINGS_FILE=$(find . \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
+          if [ -z "$SETTINGS_FILE" ]; then
             echo "Gradle settings file not found"
             exit 1
           fi
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           cd "$PROJECT_DIR"
           gradle assembleRelease
 
