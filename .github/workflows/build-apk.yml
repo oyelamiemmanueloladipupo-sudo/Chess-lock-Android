@@ -1,5 +1,5 @@
 
-name: Build Chess Lock APK
+name: Build Chess Lock Release APK
 
 on:
   workflow_dispatch:
@@ -10,6 +10,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    env:
+      CHESS_KEYSTORE_BASE64: ${{ secrets.CHESS_KEYSTORE_BASE64 }}
+      CHESS_KEYSTORE_PASSWORD: ${{ secrets.CHESS_KEYSTORE_PASSWORD }}
+      CHESS_KEY_PASSWORD: ${{ secrets.CHESS_KEY_PASSWORD }}
+      CHESS_KEY_ALIAS: ${{ secrets.CHESS_KEY_ALIAS }}
+      CHESS_KEYSTORE_FILE: ${{ runner.temp }}/chess-lock-release.jks
 
     steps:
       - name: Checkout project
@@ -26,19 +33,31 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Check signing secrets
         run: |
-          PROJECT_DIR=$(dirname "$(find . -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
-            gradle assembleDebug
-          else
-            cd "$PROJECT_DIR"
-            gradle assembleDebug
-          fi
+          test -n "$CHESS_KEYSTORE_BASE64"
+          test -n "$CHESS_KEYSTORE_PASSWORD"
+          test -n "$CHESS_KEY_PASSWORD"
+          test -n "$CHESS_KEY_ALIAS"
 
-      - name: Upload APK
+      - name: Decode signing key
+        run: |
+          echo "$CHESS_KEYSTORE_BASE64" | sed '1d;$d' | tr -d '\r\n' | base64 --decode > "$CHESS_KEYSTORE_FILE"
+          test -s "$CHESS_KEYSTORE_FILE"
+
+      - name: Build signed release APK
+        run: |
+          PROJECT_DIR=$(dirname "$(find . \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle settings file not found"
+            exit 1
+          fi
+          cd "$PROJECT_DIR"
+          gradle assembleRelease
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Chess-Lock-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          name: Chess-Lock-Release-APK
+          path: '**/build/outputs/apk/release/*.apk'
           if-no-files-found: error
